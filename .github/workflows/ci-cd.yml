@@ -1,0 +1,81 @@
+name: NEXUS AI CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v3
+
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v4
+      with:
+        python-version: "3.11"
+        cache: "pip"
+
+    - name: Install Backend Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r backend/requirements.txt pytest flake8 black
+
+    - name: Lint with Black & Flake8
+      run: |
+        black --check backend/app
+        flake8 backend/app --count --select=E9,F63,F7,F82 --show-source --statistics
+
+    - name: Run Backend Tests
+      run: |
+        cd backend
+        pytest
+
+  docker-build:
+    needs: lint-and-test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v3
+
+    - name: Set up Docker Buildx
+      uses: actions/setup-docker-actions@v1.2.0
+      # Using standard setup-buildx-action or similar
+      # Let's write a standard docker build command step
+      
+    - name: Build Backend Docker Image
+      run: |
+        docker build -t nexus-backend:latest ./backend
+
+    - name: Build Frontend Docker Image
+      run: |
+        docker build -t nexus-frontend:latest ./frontend
+
+  deploy-to-eks:
+    needs: docker-build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v3
+
+    # - name: Configure AWS Credentials
+    #   uses: aws-actions/configure-aws-credentials@v1
+    #   with:
+    #     aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+    #     aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    #     aws-region: us-east-1
+
+    # - name: Update Kubeconfig for EKS
+    #   run: aws eks update-kubeconfig --name nexus-cluster --region us-east-1
+
+    # - name: Apply Kubernetes Configurations
+    #   run: |
+    #     kubectl apply -f k8s/secrets.yaml
+    #     kubectl apply -f k8s/deployment.yaml
+    #     kubectl apply -f k8s/service.yaml
+    #     kubectl apply -f k8s/ingress.yaml
