@@ -4,6 +4,7 @@ import contextlib
 import traceback
 from typing import Dict, Any
 
+
 class PythonExecutor:
     @staticmethod
     def execute(code: str) -> Dict[str, Any]:
@@ -12,16 +13,15 @@ class PythonExecutor:
         """
         stdout_buffer = io.StringIO()
         stderr_buffer = io.StringIO()
-        
+
         # Define sandbox namespace
         local_namespace = {}
-        global_namespace = {
-            "__builtins__": __builtins__,
-            "print": print
-        }
+        global_namespace = {"__builtins__": __builtins__, "print": print}
 
         # Override standard streams
-        with contextlib.redirect_stdout(stdout_buffer), contextlib.redirect_stderr(stderr_buffer):
+        with contextlib.redirect_stdout(stdout_buffer), contextlib.redirect_stderr(
+            stderr_buffer
+        ):
             try:
                 # Compile code
                 compiled_code = compile(code, "<sandbox>", "exec")
@@ -43,5 +43,7 @@ class PythonExecutor:
             "stdout": stdout,
             "stderr": stderr,
             "exception": exception,
-            "variables": {k: str(v) for k, v in local_namespace.items() if not k.startswith("__")}
+            "variables": {
+                k: str(v) for k, v in local_namespace.items() if not k.startswith("__")
+            },
         }

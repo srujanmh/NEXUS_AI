@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
 
+
 class DocumentOut(BaseModel):
     id: str
     filename: str
@@ -11,6 +12,7 @@ class DocumentOut(BaseModel):
 
     class Config:
         from_attributes = True
+
 
 class RAGQueryRequest(BaseModel):
     query: str

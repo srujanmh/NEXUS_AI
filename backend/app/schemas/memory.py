@@ -2,8 +2,10 @@ from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
 
+
 class MemoryCreate(BaseModel):
     fact_text: str
+
 
 class MemoryOut(BaseModel):
     id: str
@@ -13,6 +15,7 @@ class MemoryOut(BaseModel):
 
     class Config:
         from_attributes = True
+
 
 class MemoryQueryRequest(BaseModel):
     query: str

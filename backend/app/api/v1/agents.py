@@ -9,15 +9,16 @@ from app.agents.orchestrator import AgentOrchestrator
 
 router = APIRouter()
 
+
 class AgentRunRequest(BaseModel):
     task: str
     provider: Optional[str] = "openai"
     model: Optional[str] = None
 
+
 @router.post("/run")
 async def run_agents(
-    req_body: AgentRunRequest,
-    current_user: User = Depends(get_current_user)
+    req_body: AgentRunRequest, current_user: User = Depends(get_current_user)
 ) -> StreamingResponse:
     """
     Execute a task using the Multi-Agent framework.
@@ -27,14 +28,12 @@ async def run_agents(
     if not req_body.task.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Task prompt cannot be empty."
+            detail="Task prompt cannot be empty.",
         )
 
     # Return stream
     stream = AgentOrchestrator.run_agent_workflow(
-        task=req_body.task,
-        provider=req_body.provider,
-        model=req_body.model
+        task=req_body.task, provider=req_body.provider, model=req_body.model
     )
 
     return StreamingResponse(stream, media_type="text/event-stream")
