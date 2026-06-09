@@ -2,6 +2,7 @@ import os
 from pydantic_settings import BaseSettings
 from typing import List
 
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "NEXUS AI"
     API_V1_STR: str = "/api/v1"
@@ -14,8 +15,7 @@ class Settings(BaseSettings):
 
     # Database Settings
     DATABASE_URL: str = os.getenv(
-        "DATABASE_URL", 
-        "postgresql://postgres:postgres@localhost:5432/nexus_ai"
+        "DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/nexus_ai"
     )
 
     # Redis Settings
@@ -35,5 +35,6 @@ class Settings(BaseSettings):
 
     class Config:
         case_sensitive = True
+
 
 settings = Settings()

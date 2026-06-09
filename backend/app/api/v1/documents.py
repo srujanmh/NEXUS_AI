@@ -22,11 +22,12 @@ router = APIRouter()
 # Ensure upload directory exists
 os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 
+
 @router.post("", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ) -> Any:
     """Upload a document (PDF, DOCX, TXT, MD), parse, chunk, embed, and index it."""
     # Check file extension
@@ -34,20 +35,20 @@ async def upload_document(
     if ext not in ["pdf", "docx", "txt", "md", "markdown"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported file format. Please upload PDF, DOCX, TXT, or MD."
+            detail="Unsupported file format. Please upload PDF, DOCX, TXT, or MD.",
         )
 
     # Save file to upload directory
     safe_filename = f"{current_user.id}_{uuid_filename(file.filename)}"
     file_path = os.path.join(settings.UPLOAD_DIR, safe_filename)
-    
+
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to save file: {str(e)}"
+            detail=f"Failed to save file: {str(e)}",
         )
 
     # Calculate file size
@@ -59,7 +60,7 @@ async def upload_document(
         filename=file.filename,
         file_path=file_path,
         file_type=ext,
-        file_size=file_size
+        file_size=file_size,
     )
     db.add(db_doc)
     db.commit()
@@ -72,7 +73,7 @@ async def upload_document(
             doc_id=db_doc.id,
             file_path=file_path,
             filename=file.filename,
-            file_type=ext
+            file_type=ext,
         )
         if chunks_indexed == 0:
             # Delete if parsing extracted nothing
@@ -82,7 +83,7 @@ async def upload_document(
                 os.remove(file_path)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Document contained no indexable text."
+                detail="Document contained no indexable text.",
             )
     except Exception as e:
         db.delete(db_doc)
@@ -91,29 +92,41 @@ async def upload_document(
             os.remove(file_path)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error indexing document: {str(e)}"
+            detail=f"Error indexing document: {str(e)}",
         )
 
     return db_doc
 
+
 @router.get("", response_model=List[DocumentOut])
-def list_documents(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Any:
+def list_documents(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+) -> Any:
     """List all documents uploaded by the current user."""
-    documents = db.query(Document).filter(Document.user_id == current_user.id).order_by(Document.created_at.desc()).all()
+    documents = (
+        db.query(Document)
+        .filter(Document.user_id == current_user.id)
+        .order_by(Document.created_at.desc())
+        .all()
+    )
     return documents
+
 
 @router.delete("/{doc_id}", status_code=status.HTTP_200_OK)
 async def delete_document(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ) -> Any:
     """Delete document and its indexes from database, disk, and vector store."""
-    doc = db.query(Document).filter(Document.id == doc_id, Document.user_id == current_user.id).first()
+    doc = (
+        db.query(Document)
+        .filter(Document.id == doc_id, Document.user_id == current_user.id)
+        .first()
+    )
     if not doc:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Document not found."
+            status_code=status.HTTP_404_NOT_FOUND, detail="Document not found."
         )
 
     # Delete index from ChromaDB
@@ -131,11 +144,12 @@ async def delete_document(
     db.commit()
     return {"detail": "Document deleted successfully."}
 
+
 @router.post("/query/{chat_id}")
 async def query_rag(
     chat_id: str,
     req_body: RAGQueryRequest,
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
     """
     Perform a RAG search across documents and stream the response to the specified chat session.
@@ -143,22 +157,32 @@ async def query_rag(
     """
     db = SessionLocal()
     try:
-        chat = db.query(Chat).filter(Chat.id == chat_id, Chat.user_id == current_user.id).first()
+        chat = (
+            db.query(Chat)
+            .filter(Chat.id == chat_id, Chat.user_id == current_user.id)
+            .first()
+        )
         if not chat:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Chat session not found."
+                status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found."
             )
-        
+
         # Save user query message
         user_msg = Message(chat_id=chat_id, role="user", content=req_body.query)
         db.add(user_msg)
         db.commit()
 
         # Gather previous messages for context (excluding the user's latest query since we prepend system prompt)
-        history_msgs = db.query(Message).filter(Message.chat_id == chat_id).order_by(Message.created_at.asc()).all()[:-1]
-        formatted_history = [{"role": m.role, "content": m.content} for m in history_msgs]
-        
+        history_msgs = (
+            db.query(Message)
+            .filter(Message.chat_id == chat_id)
+            .order_by(Message.created_at.asc())
+            .all()[:-1]
+        )
+        formatted_history = [
+            {"role": m.role, "content": m.content} for m in history_msgs
+        ]
+
         # Append user query to format history
         formatted_history.append({"role": "user", "content": req_body.query})
 
@@ -172,7 +196,7 @@ async def query_rag(
         history=formatted_history,
         document_id=req_body.document_id,
         provider=req_body.provider,
-        model=req_body.model
+        model=req_body.model,
     )
 
     async def sse_generator():
@@ -192,9 +216,7 @@ async def query_rag(
             # 3. Save Assistant response
             if full_response_text:
                 assistant_msg = Message(
-                    chat_id=chat_id,
-                    role="assistant",
-                    content=full_response_text
+                    chat_id=chat_id, role="assistant", content=full_response_text
                 )
                 gen_db.add(assistant_msg)
                 gen_db.commit()
@@ -211,5 +233,6 @@ async def query_rag(
 def uuid_filename(filename: str) -> str:
     """Generate a filename with uuid prefix to prevent collision."""
     import uuid
+
     base, ext = os.path.splitext(filename)
     return f"{uuid.uuid4().hex}{ext}"
