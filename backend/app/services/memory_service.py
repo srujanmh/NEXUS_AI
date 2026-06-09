@@ -8,22 +8,31 @@ from app.core.config import settings
 # Attempt to import chromadb, fallback if not available
 try:
     import chromadb
+
     CHROMA_AVAILABLE = True
 except ImportError:
     CHROMA_AVAILABLE = False
 
+
 class MockChromaCollection:
     """Mock ChromaDB collection for environment fallback."""
+
     def __init__(self, name: str):
         self.name = name
         self.data = {}
 
-    def add(self, ids: List[str], documents: List[str], embeddings: List[List[float]], metadatas: List[Dict]):
+    def add(
+        self,
+        ids: List[str],
+        documents: List[str],
+        embeddings: List[List[float]],
+        metadatas: List[Dict],
+    ):
         for idx, doc_id in enumerate(ids):
             self.data[doc_id] = {
                 "document": documents[idx],
                 "embedding": embeddings[idx],
-                "metadata": metadatas[idx] if metadatas else {}
+                "metadata": metadatas[idx] if metadatas else {},
             }
 
     def query(self, query_embeddings: List[List[float]], n_results: int = 5) -> Dict:
@@ -35,12 +44,12 @@ class MockChromaCollection:
             docs.append(val["document"])
             ids.append(doc_id)
             metadatas.append(val["metadata"])
-        
+
         return {
             "documents": [docs],
             "ids": [ids],
             "metadatas": [metadatas],
-            "distances": [[0.1] * len(docs)]
+            "distances": [[0.1] * len(docs)],
         }
 
     def delete(self, ids: List[str]):
@@ -48,8 +57,10 @@ class MockChromaCollection:
             if doc_id in self.data:
                 del self.data[doc_id]
 
+
 class MockChromaClient:
     """Mock ChromaDB Client."""
+
     def __init__(self):
         self.collections = {}
 
@@ -57,6 +68,7 @@ class MockChromaClient:
         if name not in self.collections:
             self.collections[name] = MockChromaCollection(name)
         return self.collections[name]
+
 
 # Global Chroma Client Instance
 if CHROMA_AVAILABLE:
@@ -78,12 +90,9 @@ class MemoryService:
             url = "https://api.openai.com/v1/embeddings"
             headers = {
                 "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
             }
-            payload = {
-                "model": "text-embedding-3-small",
-                "input": text
-            }
+            payload = {"model": "text-embedding-3-small", "input": text}
             try:
                 async with httpx.AsyncClient(timeout=10.0) as client:
                     resp = await client.post(url, headers=headers, json=payload)
@@ -97,9 +106,7 @@ class MemoryService:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key={settings.GEMINI_API_KEY}"
             payload = {
                 "model": "models/text-embedding-004",
-                "content": {
-                    "parts": [{"text": text}]
-                }
+                "content": {"parts": [{"text": text}]},
             }
             try:
                 async with httpx.AsyncClient(timeout=10.0) as client:
@@ -121,41 +128,37 @@ class MemoryService:
         """Add a new semantic fact to ChromaDB and return the vector_id."""
         vector_id = str(uuid.uuid4())
         embedding = await MemoryService.get_embedding(fact_text)
-        
+
         collection = chroma_client.get_or_create_collection(
             name=f"nexus_memory_{user_id.replace('-', '_')}"
         )
-        
+
         collection.add(
             ids=[vector_id],
             documents=[fact_text],
             embeddings=[embedding],
-            metadatas=[{"user_id": user_id}]
+            metadatas=[{"user_id": user_id}],
         )
         return vector_id
 
     @staticmethod
-    async def get_relevant_memories(user_id: str, query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    async def get_relevant_memories(
+        user_id: str, query: str, limit: int = 5
+    ) -> List[Dict[str, Any]]:
         """Query ChromaDB for relevant facts matching user input."""
         collection = chroma_client.get_or_create_collection(
             name=f"nexus_memory_{user_id.replace('-', '_')}"
         )
-        
+
         embedding = await MemoryService.get_embedding(query)
-        results = collection.query(
-            query_embeddings=[embedding],
-            n_results=limit
-        )
+        results = collection.query(query_embeddings=[embedding], n_results=limit)
 
         memories = []
         if results and "documents" in results and results["documents"]:
             docs = results["documents"][0]
             ids = results["ids"][0]
             for idx, doc in enumerate(docs):
-                memories.append({
-                    "vector_id": ids[idx],
-                    "fact": doc
-                })
+                memories.append({"vector_id": ids[idx], "fact": doc})
         return memories
 
     @staticmethod
@@ -177,7 +180,13 @@ class MemoryService:
         from app.models.memory import Memory
         from app.services.llm_service import LLMService
 
-        messages = db.query(Message).filter(Message.chat_id == chat_id).order_by(Message.created_at.desc()).limit(6).all()
+        messages = (
+            db.query(Message)
+            .filter(Message.chat_id == chat_id)
+            .order_by(Message.created_at.desc())
+            .limit(6)
+            .all()
+        )
         messages.reverse()
 
         if len(messages) < 2:
@@ -185,12 +194,12 @@ class MemoryService:
 
         # Prepare payload for LLM analysis
         chat_text = "\n".join([f"{m.role}: {m.content}" for m in messages])
-        
+
         prompt = (
             "Analyze the following conversation segment between a User and an Assistant. "
             "Extract any long-term personal facts, user preferences, names, background, or learning goals about the User. "
             "Rules:\n"
-            "1. Output ONLY a JSON list of plain text facts (e.g. [\"User's name is John\", \"User prefers Python over Java\"]).\n"
+            '1. Output ONLY a JSON list of plain text facts (e.g. ["User\'s name is John", "User prefers Python over Java"]).\n'
             "2. If no new long-term facts are declared, output an empty list: [].\n"
             "3. Do not include temporary questions, conversation filler, or greeting statements.\n"
             f"Conversation:\n{chat_text}\n"
@@ -199,15 +208,18 @@ class MemoryService:
 
         response_str = ""
         # Use available credentials or default to Gemini/OpenAI
-        provider = "openai" if settings.OPENAI_API_KEY else "gemini" if settings.GEMINI_API_KEY else "ollama"
-        
+        provider = (
+            "openai"
+            if settings.OPENAI_API_KEY
+            else "gemini" if settings.GEMINI_API_KEY else "ollama"
+        )
+
         try:
             async for chunk in LLMService.stream_chat(
-                messages=[{"role": "user", "content": prompt}],
-                provider=provider
+                messages=[{"role": "user", "content": prompt}], provider=provider
             ):
                 response_str += chunk
-            
+
             # Clean and parse JSON list
             response_str = response_str.strip()
             # Handle markdown codeblock surrounding JSON
@@ -216,13 +228,15 @@ class MemoryService:
             if response_str.endswith("```"):
                 response_str = response_str[:-3]
             response_str = response_str.strip()
-            
+
             facts = json.loads(response_str)
             if isinstance(facts, list):
                 for fact in facts:
                     # Save fact to DB and Vector DB
                     vector_id = await MemoryService.add_memory(user_id, fact)
-                    db_mem = Memory(user_id=user_id, fact_text=fact, vector_id=vector_id)
+                    db_mem = Memory(
+                        user_id=user_id, fact_text=fact, vector_id=vector_id
+                    )
                     db.add(db_mem)
                 db.commit()
         except Exception:

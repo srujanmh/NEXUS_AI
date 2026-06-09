@@ -1,6 +1,7 @@
 import re
 from typing import Dict, Any
 
+
 class CalculatorTool:
     @staticmethod
     def calculate(expression: str) -> Dict[str, Any]:
@@ -20,30 +21,27 @@ class CalculatorTool:
             return {
                 "status": "failed",
                 "result": None,
-                "error": "Invalid mathematical expression. Only basic arithmetic operators are allowed."
+                "error": "Invalid mathematical expression. Only basic arithmetic operators are allowed.",
             }
 
         try:
             # Safe evaluation with empty global/local namespaces
             result = eval(expr, {"__builtins__": {}}, {})
-            return {
-                "status": "success",
-                "result": float(result),
-                "error": None
-            }
+            return {"status": "success", "result": float(result), "error": None}
         except ZeroDivisionError:
             return {
                 "status": "failed",
                 "result": None,
-                "error": "Division by zero is not allowed."
+                "error": "Division by zero is not allowed.",
             }
         except Exception as e:
             return {
                 "status": "failed",
                 "result": None,
-                "error": f"Evaluation error: {str(e)}"
+                "error": f"Evaluation error: {str(e)}",
             }
-        
+
+
 # Quick test
 if __name__ == "__main__":
     print(CalculatorTool.calculate("2 + 2 * (10 / 5) ** 3"))

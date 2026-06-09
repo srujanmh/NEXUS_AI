@@ -5,10 +5,7 @@ from app.core.config import settings
 
 # Create database engine
 engine = create_engine(
-    settings.DATABASE_URL,
-    pool_pre_ping=True,
-    pool_size=20,
-    max_overflow=10
+    settings.DATABASE_URL, pool_pre_ping=True, pool_size=20, max_overflow=10
 )
 
 # SessionLocal is the actual database session factory
@@ -16,6 +13,7 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Declarative base class for models
 Base = declarative_base()
+
 
 def get_db():
     """

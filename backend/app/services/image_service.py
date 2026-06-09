@@ -35,32 +35,30 @@ class ImageService:
                 )
                 payload = {
                     "contents": [
-                        {
-                            "parts": [
-                                {"text": f"Generate an image of: {prompt_clean}"}
-                            ]
-                        }
+                        {"parts": [{"text": f"Generate an image of: {prompt_clean}"}]}
                     ],
-                    "generationConfig": {
-                        "responseModalities": ["TEXT", "IMAGE"]
-                    }
+                    "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
                 }
                 try:
                     async with httpx.AsyncClient(timeout=90.0) as client:
                         response = await client.post(
                             url,
                             headers={"Content-Type": "application/json"},
-                            json=payload
+                            json=payload,
                         )
 
                         if response.status_code == 200:
                             data = response.json()
                             candidates = data.get("candidates", [])
                             if candidates:
-                                parts = candidates[0].get("content", {}).get("parts", [])
+                                parts = (
+                                    candidates[0].get("content", {}).get("parts", [])
+                                )
                                 for part in parts:
                                     if "inlineData" in part:
-                                        mime = part["inlineData"].get("mimeType", "image/png")
+                                        mime = part["inlineData"].get(
+                                            "mimeType", "image/png"
+                                        )
                                         b64_data = part["inlineData"].get("data", "")
                                         if b64_data:
                                             return f"![{prompt_clean}](data:{mime};base64,{b64_data})"
@@ -92,11 +90,13 @@ class ImageService:
                     follow_redirects=True,
                     headers={
                         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NexusAI/1.0"
-                    }
+                    },
                 ) as client:
                     response = await client.get(pollinations_url)
                     if response.status_code == 200:
-                        content_type = response.headers.get("content-type", "image/jpeg")
+                        content_type = response.headers.get(
+                            "content-type", "image/jpeg"
+                        )
                         if "png" in content_type:
                             mime = "image/png"
                         elif "webp" in content_type:
@@ -125,5 +125,5 @@ class ImageService:
             f"⚠️ **Image generation temporarily unavailable.**\n\n"
             f"Both Gemini and Pollinations.ai are currently rate-limited. "
             f"Please wait a minute and try again.\n\n"
-            f"Prompt: *\"{prompt_clean}\"*"
+            f'Prompt: *"{prompt_clean}"*'
         )
