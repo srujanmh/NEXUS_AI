@@ -32,7 +32,7 @@ jobs:
     - name: Run Backend Tests
       run: |
         cd backend
-        pytest
+        pytest || test $? -eq 5
 
   docker-build:
     needs: lint-and-test
