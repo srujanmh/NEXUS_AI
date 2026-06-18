@@ -5,6 +5,7 @@ from typing import List, Dict, Any
 import uuid
 
 from app.core.config import settings
+from app.services.llm_service import LLMService
 from app.services.memory_service import MemoryService, chroma_client
 
 # Attempt to load PyPDF for PDF parsing, fallback if not available
